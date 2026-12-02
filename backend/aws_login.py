@@ -154,12 +154,13 @@ class CognitoLogin:
 
     def _logout(self):
         if request.method != "POST":
+            # A native form needs its same-origin Origin header to pass the POST check below.
             return Response('<!doctype html><html lang="en"><meta charset="utf-8">'
                             '<title>Sign out of Elementary Nevron</title><main>'
                             '<h1>Sign out of Elementary Nevron?</h1>'
                             '<form method="post" action="/auth/logout"><button>Sign out</button></form>'
                             '<p><a href="/">Return to my profile</a></p></main></html>',
-                            mimetype="text/html")
+                            mimetype="text/html", headers={"Referrer-Policy": "same-origin"})
         if request.headers.get("Origin") != self.public_url:
             raise ProfileError("Sign out from your own profile.", 403)
         params = {"client_id": self.client_id, "logout_uri": self.public_url + "/"}

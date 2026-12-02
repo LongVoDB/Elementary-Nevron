@@ -91,15 +91,32 @@ class CognitoTests(unittest.TestCase):
                                    base_url=HOST)
         self.assertEqual(repeated.status_code, 401)
         self.assertEqual(self.client.get("/auth/logout", base_url=HOST).status_code, 200)
-        denied = self.client.post("/auth/logout", base_url=HOST, headers={"Origin": "https://other.example"})
-        self.assertEqual(denied.status_code, 403)
-        self.assertEqual(self.client.get("/me", base_url=HOST).status_code, 200)
+        for origin in (None, "null", "https://other.example"):
+            with self.subTest(origin=origin):
+                headers = {} if origin is None else {"Origin": origin}
+                denied = self.client.post("/auth/logout", base_url=HOST, headers=headers)
+                self.assertEqual(denied.status_code, 403)
+                self.assertEqual(self.client.get("/me", base_url=HOST).status_code, 200)
         out = self.client.post("/auth/logout", base_url=HOST, headers={"Origin": HOST})
         self.assertEqual(out.status_code, 303)
         parts = urlsplit(out.location)
         self.assertEqual(parts.netloc, urlsplit(COGNITO).netloc)
         self.assertEqual(parse_qs(parts.query)["logout_uri"], [HOST + "/"])
         self.assertEqual(self.client.get("/me", base_url=HOST).status_code, 401)
+
+    def test_hosted_logout_form_preserves_its_origin_for_confirmation(self):
+        from backend.aws_login import LOGIN_ENDPOINTS
+        from backend.web import create_workspace
+
+        app = create_workspace(profiles=Mock(), identity=self.login, public_url=HOST,
+                               login_endpoints=LOGIN_ENDPOINTS)
+        client = app.test_client()
+        form = client.get("/auth/logout", base_url=HOST)
+        self.assertEqual(form.status_code, 200)
+        self.assertEqual(form.headers["Referrer-Policy"], "same-origin")
+        redirect = client.post("/auth/logout", base_url=HOST, headers={"Origin": HOST})
+        self.assertEqual(redirect.status_code, 303)
+        self.assertEqual(redirect.headers["Referrer-Policy"], "no-referrer")
 
     def test_callback_rejects_foreign_state_wrong_nonce_and_ambiguous_or_malformed_codes(self):
         from backend.aws_login import SESSION

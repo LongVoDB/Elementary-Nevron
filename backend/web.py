@@ -49,7 +49,7 @@ def create_workspace(*, profiles, identity, public_url, login_endpoints, dataset
         response.headers["Cache-Control"] = "private, no-store"
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["X-Frame-Options"] = "DENY"
-        response.headers["Referrer-Policy"] = "no-referrer"
+        response.headers.setdefault("Referrer-Policy", "no-referrer")
         response.headers["Strict-Transport-Security"] = "max-age=31536000"
         response.headers["Content-Security-Policy"] = "base-uri 'none'; object-src 'none'; frame-ancestors 'none'"
         return response
