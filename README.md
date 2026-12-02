@@ -1,45 +1,50 @@
 # Elementary Nevron
 
-Can independently written Python programs identify the same failed SSH logins? Elementary Nevron gives each participant the same server log and investigation questions. After everyone submits, the app runs their code, checks the results against an answer key, and lets the class compare the evidence behind each score.
+**[Open the live website](https://j2sjw2ajtyqd324jdfukj2fw6y0mkddt.lambda-url.us-east-2.on.aws/)** · [Windows and macOS setup](START%20HERE.txt) · [AWS deployment guide](AWS.md)
 
-For Windows and Mac setup, open [START HERE.txt](START%20HERE.txt). Once the app opens, choose **Test-run results** to see the completed experiment.
+Elementary Nevron asks whether a human and independent AI agents can use Python to reach the same answer from the same OpenSSH server log. Each participant submits a script and a written methodology. The app runs the scripts offline, grades their outputs against a reference computed from the log, and shows where the results agree or differ.
 
-## The investigation
+## Try the website
 
-The input is the full Loghub OpenSSH log, with 655,147 lines. Each participant counts SSH messages beginning with `Failed password for `, groups them by hour and source IP address, and identifies every source tied for the most failures. For each leading source, the program must return the original line numbers. This lets someone investigating a suspicious spike go back to the records that produced it. The app verifies the log's SHA-256 checksum before using it. [Loghub dataset and citation](data/Source.txt) · [Public data release](https://zenodo.org/records/8196385)
+1. Select **Create an account**, enter an email address and a password of at least 15 characters, then enter the verification code sent to that address. Return with **Sign in**. **Forgot your password?** sends a recovery code to the verified address.
+2. For a quick look at the project, open **Test-run results** before starting a trial. The recorded example includes three independent AI submissions, their scores, and their methodologies.
+3. To run your own experiment, go to **My profile** and choose **Set up a trial**. Choose the number of AI runs and whether a human will participate. Give each participant the full log and their instructions in a separate session.
+4. Upload each participant's `methodology.txt` and `solution.py` and select **Save submission**. Enter time spent solving in seconds if the participant reported it. A blank time means it is unknown.
+5. Choose **Lock and grade** and keep **Current trial** open while grading. If you close the tab, reopen the trial to continue. When it finishes, compare individual submissions and the AI average, then select **Open audit** to inspect the reference.
+6. Use **Archive trial** to make room for another experiment. You can reopen completed runs in **My profile**, including their code, methodologies, charts, and scores. Earlier results stay hidden while a new trial is underway.
 
-To run a trial, choose the number of AI entries and whether a human will participate. Give each participant the task instructions and the log in a separate session. They return `methodology.txt` and `solution.py`. Save both files under their name. Enter time spent solving in seconds if known, then choose **Lock and grade** when everyone has submitted. The app runs each script offline. After grading, **Open audit** shows the reference counts and supporting line numbers.
+The website uses an Elementary Nevron account. Amazon Cognito handles passwords and recovery. The app stores each account's trial history in a private S3 bucket. The desktop version runs on your computer and keeps its own history in `.local/trials.sqlite3` under **Past trials**.
 
-## How scoring works
+## What the percentage measures
 
-| Part | How the program awards the 25 points |
+The input is the full Loghub OpenSSH log with 655,147 lines. Participants identify failed-password events, count them by hour and source IP, and return the original line numbers for every source tied for the most failures. The grader awards up to 25 points for each of four checks. [Dataset and citation](data/Source.txt) · [Participant instructions](Master%20AI%20Instructions.txt)
+
+| Check | How it earns its 25 points |
 | --- | --- |
-| Total failures | An exact match earns 25 points. Any other total earns zero. |
-| Counts by hour | Multiply 25 by the number of hours with the correct count, then divide by the number of distinct hours in either result. |
-| Counts by source IP | Use the same calculation for distinct source addresses. |
-| Evidence for the leading sources | Multiply 25 by the number of matching eligible (source IP, line number) pairs, then divide by the number of distinct pairs in either result. |
+| Total failed passwords | The total must match exactly. |
+| Counts by hour | Divide the number of hours with matching counts by all distinct hours in either result, then multiply by 25. |
+| Counts by source IP | Apply the same calculation to distinct source addresses. |
+| Evidence for the leading sources | Divide the number of matching eligible (IP, line number) pairs by all distinct pairs in either result, then multiply by 25. A source's declared count must agree with its IP count and its number of unique, positive line numbers. |
 
-The four parts add up to a percentage. For example, suppose four hours appear in the log and one has zero failures. A submission that omits that hour and gets everything else right earns 18.75 points for hourly counts and **93.75% overall**. A missing section earns zero. Two explicitly empty collections earn full credit for that section. For evidence, the declared source count must agree with its IP count and its number of unique, positive line numbers. The [participant instructions](Master%20AI%20Instructions.txt) give the full rules.
+For example, if the reference has four hours and a script omits one but gets everything else right, it earns 18.75 points for the hourly check and **93.75% overall**. A missing section earns zero. Two explicitly empty collections earn full credit for that section. The score measures agreement with the reference on this dataset. Methodology and reported solving time are available for comparison and carry no points.
 
-## What the trial showed
+The dashboard compares a human, any individual AI, and the AI average. It shows when failures occurred, which sources contributed most, and how scores and solving times compare. Each average uses the AI entries with an available value for that measure.
 
-| Recorded submission | Rubric score | Reported time spent solving |
-| --- | ---: | ---: |
-| Duck.ai · GPT-6 Luna | 100% | Unreported |
-| Qwen · Qwen3.7-Plus | 100% | Unreported |
-| Codex · independent local session | 100% | 113.2 seconds |
+## Recorded experiment
 
-All three scripts matched every count and every required evidence pair on this log. Only one participant reported a time, and the trial included no human submission. A speed comparison or a conclusion about human performance would require more observations.
-
-The dashboard uses **Plotly** to compare the hourly patterns, busiest source addresses and rubric scores. A zero on the hourly chart means the log contains records in that hour and none qualified as failures. A gap means the selected entry has no count for that hour. In **Explore two measures**, try solving time on one axis and score on the other. The table shows which entries have enough data to appear in the plot. The AI average includes each AI with an available value for that measure, including the selected AI when comparing it with the group.
-
-A follow-up experiment could run the locked scripts on the same unseen logs, then compare the results case by case. Multiple fresh submissions per model would help measure how often it produces a correct solution.
+Duck.ai, Qwen, and an independent Codex session each earned **100%** on the bundled trial. Only Codex reported a solving time, 113.2 seconds. With one submission per participant and no human entry, this trial cannot establish which was fastest or how humans compare. [Recorded results](test_run/Results.txt)
 
 ## Project files
 
-- `app.py` starts the local web app. `experiment.py` stores trials in SQLite and manages submission, locking and grading.
-- `analysis_core.py` computes the answer key and scores each output. `runner.py` runs the submitted scripts in isolation.
-- `comparison.py` uses Python's Plotly library to prepare figures and comparison data. `results.js` draws the interactive charts with the bundled Plotly browser library.
-- `test_run/` contains the original submissions, recorded output, timing data and replay script. [Recorded trial notes](test_run/Results.txt)
+| Location | Purpose |
+| --- | --- |
+| [app.py](app.py) | Starts the desktop app on a local browser address. |
+| [aws_app.py](aws_app.py) and [backend/](backend/) | Start the hosted Python app, verify signed sessions, and load or save the current user's history. |
+| [frontend/](frontend/) | Contains the landing page, trial forms, profile view, and interactive charts. |
+| [experiment.py](experiment.py) and [trial_api.py](trial_api.py) | Manage submissions, locking, grading, and access to completed trials. |
+| [analysis_core.py](analysis_core.py), [runner.py](runner.py), and [comparison.py](comparison.py) | Compute the reference, run submitted Python in isolation, and prepare scores and figures. |
+| [runtime/](runtime/) and [vendor/](vendor/) | Supply the isolated Python runtime and the bundled chart libraries. |
+| [aws/](aws/) and [Dockerfile.aws](Dockerfile.aws) | Build and deploy the AWS website. |
+| [ppt/](ppt/) | Contains the PowerPoint presentation explaining the grader. |
 
-To run the automated checks, use `python -m unittest discover -v` in the Python environment used to launch the app. The app keeps trials in `.local/trials.sqlite3`. Reopening the same project folder resumes the active trial.
+Run the tests from the project root with `python -m unittest discover -s tests -v`. To exercise the hosted sign-in and storage checks, use an environment with the packages in [requirements-aws.txt](requirements-aws.txt).

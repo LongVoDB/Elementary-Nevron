@@ -16,10 +16,12 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 import dependencies
-from comparison import plotly_javascript, prepare_dashboard
+from comparison import plotly_javascript
 from experiment import Experiment, TrialError
+from trial_api import read_trial, write_trial
 
 ROOT = Path(__file__).resolve().parent
+FRONTEND = ROOT / "frontend"
 DATA_SHA = "89eee9e36c182722f9fadc6e5617a4818ffc66109e7e222b8f9e8b78fc3aa2f3"
 STATIC = {"/": ("index.html","text/html"), "/app.js": ("app.js","application/javascript"),
           "/styles.css": ("styles.css","text/css"), "/results.js": ("results.js","application/javascript")}
@@ -136,7 +138,7 @@ class Handler(BaseHTTPRequestHandler):
         exp = self.server.experiment
         if url in STATIC:
             file, mime = STATIC[url]
-            self.reply((ROOT / file).read_bytes(), mime)
+            self.reply((FRONTEND / file).read_bytes(), mime)
         elif url in INSTRUCTION_FILES:
             filename = INSTRUCTION_FILES[url]
             self.reply((ROOT / filename).read_bytes(), "text/plain", filename=filename)
@@ -144,56 +146,27 @@ class Handler(BaseHTTPRequestHandler):
             self.reply(chart_library(),"application/javascript")
         elif url == "/dataset":
             self.reply(exp.dataset.read_bytes(),"application/octet-stream",filename="SSH.log")
-        elif url == "/api/state":
-            self.reply(exp.state())
-        elif url == "/api/results":
-            self.reply(prepare_dashboard(exp.results()))
-        elif url == "/trial_times.csv":
-            self.reply(exp.csv(), "text/csv",filename="trial_times.csv")
-        elif url == "/api/demo":
-            if exp.state()["phase"] not in ("empty","graded"):
-                raise TrialError("Test-run results are hidden while a trial is in progress.", 403)
-            demo = ROOT / "test_run" / "results.json"
-            if not demo.is_file():
-                raise TrialError("No recorded test run is included in this copy.",404)
-            self.reply(prepare_dashboard(json.loads(demo.read_text(encoding="utf-8"))))
         else:
-            raise TrialError("Page not found.",404)
+            result = read_trial(exp, url)
+            if isinstance(result, str):
+                self.reply(result, "text/csv", filename="trial_times.csv")
+            else:
+                self.reply(result)
 
     def write_action(self,url,p):
         exp = self.server.experiment
-        if url == "/api/new":
-            exp.new(p.get("ai_count"),p.get("human"))
-        elif url == "/api/submit":
-            exp.submit(p.get("id"),p.get("label"),p.get("methodology"),p.get("code"),p.get("work_seconds"))
-        elif url == "/api/clear":
-            exp.clear()
-        elif url == "/api/reset":
-            exp.archive()
-        elif url in ("/api/grade","/api/replay"):
-            if url == "/api/replay":
-                demo = ROOT / "test_run" / "results.json"
-                if not demo.is_file():
-                    raise TrialError("No recorded submissions are available.",404)
-                entries = json.loads(demo.read_text(encoding="utf-8"))["participants"]
-                tid = exp.new(len(entries),"none",recorded=entries)
-            else:
-                tid = exp.lock()
+        def start_grading(tid):
             worker = threading.Thread(target=exp.run,args=(tid,),daemon=False)
             self.server.grade_thread = worker
             worker.start()
-        elif url == "/api/audit":
-            self.reply(prepare_dashboard(exp.results(audit=True)))
-            return
-        elif url == "/api/exit":
+
+        if url == "/api/exit":
             if exp.state()["phase"] == "grading":
                 raise TrialError("Wait until the current grading run finishes.",409)
             self.reply({"message":"Program closed. Your trial is saved."})
             threading.Thread(target=self.server.shutdown,daemon=True).start()
             return
-        else:
-            raise TrialError("Action not found.",404)
-        self.reply(exp.state())
+        self.reply(write_trial(exp, url, p, start_grading=start_grading))
 
 
 def lock_workspace(folder):

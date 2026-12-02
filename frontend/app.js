@@ -4,15 +4,20 @@
   const workspace = document.querySelector("#workspace");
   const notice = document.querySelector("#notice");
   const liveNav = document.querySelector("#trial-nav");
+  const historyNav = document.querySelector("#history-nav");
   const demoNav = document.querySelector("#demo-nav");
   const exitNav = document.querySelector("#exit-nav");
+  const logoutNav = document.querySelector("#logout-nav");
+  const accountEmail = document.querySelector("#account-email");
+  const accountInitial = document.querySelector("#account-initial");
+  const historyLabel = document.querySelector("#history-label");
   let state = { phase: "empty", participants: [] };
   let view = "live";
   let selectedId = null;
   let busy = false;
   let dirty = false;
+  let signInRequired = false;
   let poll = null;
-  let liveResults = null;
   let disposeDashboard = null;
 
   function closeDashboard() {
@@ -22,6 +27,14 @@
 
   function announce(message = "", error = false) {
     notice.textContent = message;
+    if (error && signInRequired) {
+      const signIn = document.createElement("a");
+      signIn.href = "/auth/login";
+      signIn.target = "_blank";
+      signIn.rel = "noopener";
+      signIn.textContent = "Sign in again";
+      notice.append(" ", signIn);
+    }
     notice.hidden = !message;
     notice.classList.toggle("en-error", error);
     notice.setAttribute("role", error ? "alert" : "status");
@@ -35,6 +48,8 @@
       options.body = JSON.stringify(body);
     }
     const response = await fetch(path, options);
+    signInRequired = response.status === 401;
+    if (signInRequired) throw new Error("Your session has ended. Sign in in a new tab, then retry here.");
     const payload = await response.json().catch(() => null);
     if (!response.ok) {
       throw new Error(payload?.error || payload?.message || `Request failed (HTTP ${response.status}).`);
@@ -84,10 +99,25 @@
     </section>`;
   }
 
+  function isBlind(phase) {
+    return ["open", "grading", "locked"].includes(phase);
+  }
+
   function updateNav() {
-    demoNav.hidden = ["open", "grading", "locked"].includes(state.phase);
+    const hosted = Boolean(state.profile);
+    const blindTrial = isBlind(state.phase);
+    historyNav.hidden = !hosted && blindTrial;
+    historyNav.classList.toggle("en-profile-nav", hosted);
+    historyLabel.textContent = hosted ? "My profile" : "Past trials";
+    demoNav.hidden = blindTrial;
+    exitNav.hidden = hosted;
+    logoutNav.hidden = !hosted;
     exitNav.disabled = state.phase === "grading";
-    for (const [button, active] of [[liveNav, view !== "demo"], [demoNav, view === "demo"]]) {
+    accountEmail.textContent = state.profile?.email || "";
+    accountEmail.hidden = !accountEmail.textContent;
+    accountInitial.hidden = !hosted;
+    accountInitial.textContent = accountEmail.textContent.charAt(0).toUpperCase();
+    for (const [button, active] of [[liveNav, view === "live"], [historyNav, view === "history"], [demoNav, view === "demo"]]) {
       if (active) button.setAttribute("aria-current", "page");
       else button.removeAttribute("aria-current");
     }
@@ -257,14 +287,29 @@
   function schedulePoll() {
     clearTimeout(poll);
     if (view !== "live" || state.phase !== "grading") return;
+    const trialId = state.id;
     poll = setTimeout(async () => {
       if (busy) return schedulePoll();
-      try {
-        await loadLive();
-      } catch (error) {
-        announce(error.message || "Waiting for the grading service to reconnect.", true);
-        schedulePoll();
-      }
+      await perform(async () => {
+        try {
+          if (state.profile) {
+            const advance = async () => {
+              const current = await api("/api/state");
+              if (current.id === trialId && current.phase === "grading") {
+                await api("/api/grade-step", {trial_id: trialId});
+              }
+            };
+            if (navigator.locks) await navigator.locks.request(`nevron-grade-${trialId}`, advance);
+            else await advance();
+          }
+          await loadLive();
+        } catch (error) {
+          const resume = document.querySelector("#resume-grading");
+          if (resume) resume.hidden = false;
+          else schedulePoll();
+          throw error;
+        }
+      });
     }, 1800);
   }
 
@@ -273,8 +318,19 @@
     const status = document.createElement("p");
     status.className = "en-help";
     status.setAttribute("role", "status");
-    status.textContent = "You can reload this page while the grader is running.";
+    status.textContent = state.profile
+      ? "Keep this tab open to grade the remaining submissions. Reopen Current trial to continue after a break."
+      : "You can reload this page while the grader is running.";
     workspace.append(status);
+    if (state.profile) {
+      const resume = document.createElement("button");
+      resume.id = "resume-grading";
+      resume.className = "en-button";
+      resume.textContent = "Resume grading";
+      resume.hidden = true;
+      resume.onclick = () => perform(loadLive);
+      workspace.append(resume);
+    }
     schedulePoll();
   }
 
@@ -293,14 +349,125 @@
     document.querySelector("#archive-locked").onclick = archiveTrial;
   }
 
-  function renderResults(bundle, mode) {
+  function currentTrialButton() {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "en-button en-primary";
+    const labels = {empty: "Set up a trial", grading: "Continue grading", graded: "View current results"};
+    button.textContent = labels[state.phase] || "Return to current trial";
+    button.onclick = () => perform(loadLive);
+    return button;
+  }
+
+  function profileCard() {
+    const card = document.createElement("section");
+    card.className = "en-card en-profile-card";
+    const account = document.createElement("div");
+    const label = document.createElement("h2");
+    label.textContent = "Signed in as";
+    const email = document.createElement("p");
+    email.textContent = state.profile.email;
+    account.append(label, email);
+    card.append(account, currentTrialButton());
+    return card;
+  }
+
+  async function loadHistory(fresh) {
+    // Another tab may have started a blind trial since this view was last opened.
+    fresh ??= await api("/api/state");
+    const blindTrial = isBlind(fresh.phase);
+    if (blindTrial && !fresh.profile) return renderLive(fresh);
+    clearTimeout(poll);
+    closeDashboard();
+    state = fresh;
+    view = "history";
+    dirty = false;
+    updateNav();
+    announce();
+    const hosted = Boolean(state.profile);
+    workspace.replaceChildren(hosted
+      ? heading("My profile", "Manage your current trial and revisit the results saved to your account.")
+      : heading("Past trials", "Reopen a completed trial to see its submissions, grades and charts."));
+    if (hosted) {
+      const recent = document.createElement("h2");
+      recent.className = "en-history-heading";
+      recent.textContent = "Completed trials";
+      workspace.append(profileCard(), recent);
+    }
+    if (blindTrial) {
+      const message = document.createElement("p");
+      message.className = "en-card en-history-message";
+      message.textContent = state.phase === "grading"
+        ? "Return to your trial to continue grading. Your completed trials will be available here when grading finishes."
+        : "Past results are hidden while your current trial is blind. They will appear here after grading or after you archive the unfinished trial.";
+      workspace.append(message);
+      return;
+    }
+    let trials;
+    try {
+      ({trials} = await api("/api/history"));
+    } catch (error) {
+      const retry = document.createElement("button");
+      retry.type = "button";
+      retry.className = "en-button";
+      retry.textContent = "Reload completed trials";
+      retry.onclick = () => perform(loadHistory);
+      workspace.append(retry);
+      throw error;
+    }
+    if (!trials.length) {
+      const empty = document.createElement("div");
+      empty.className = "en-card en-history-message";
+      const message = document.createElement("p");
+      message.textContent = "Your first completed trial will appear here after grading, with its submissions, charts and scores.";
+      empty.append(message);
+      if (!hosted) empty.append(currentTrialButton());
+      workspace.append(empty);
+      return;
+    }
+    const dates = new Intl.DateTimeFormat(undefined, {dateStyle: "medium", timeStyle: "short"});
+    const list = document.createElement("ul");
+    list.className = "en-history";
+    for (const trial of trials) {
+      const item = document.createElement("li");
+      const summary = document.createElement("div");
+      const title = document.createElement(hosted ? "h3" : "h2");
+      title.textContent = "Trial " + trial.id + (trial.active ? " (current)" : "");
+      const when = document.createElement("p");
+      const timestamps = [];
+      for (const [label, value] of [["Started", trial.created_at], ["Completed", trial.completed_at]]) {
+        if (value) timestamps.push(label + " " + dates.format(new Date(value)));
+      }
+      when.textContent = timestamps.join(" · ") || "Date unavailable for this earlier trial.";
+      const roster = document.createElement("p");
+      const human = trial.human_count + (trial.human_count === 1 ? " human" : " humans");
+      const ai = trial.ai_count + (trial.ai_count === 1 ? " AI run" : " AI runs");
+      roster.textContent = [trial.human_count && human, trial.ai_count && ai].filter(Boolean).join(" · ");
+      summary.append(title, when, roster);
+      const open = document.createElement("button");
+      open.type = "button";
+      open.className = "en-button";
+      open.textContent = "View results";
+      open.setAttribute("aria-label", "View results for trial " + trial.id);
+      open.onclick = () => perform(async () => {
+        const results = await api(`/api/history/${trial.id}/results`);
+        renderResults(results, "normal", trial.id);
+      });
+      item.append(summary, open);
+      list.append(item);
+    }
+    workspace.append(list);
+  }
+
+  function renderResults(bundle, mode, historyId = null) {
     const demo = mode === "demo";
     const audit = mode === "audit";
     closeDashboard();
     workspace.innerHTML = `<div class="en-outcome-toolbar" id="result-toolbar"></div>
       <div id="result-content"></div>`;
     workspace.prepend(heading(
-      demo ? "Test-run results" : audit ? "Reference audit" : "Trial results",
+      historyId !== null ? `Trial ${historyId} · ${audit ? "Reference audit" : "Results"}`
+        : demo ? "Test-run results" : audit ? "Reference audit" : "Trial results",
       demo ? "Inspect the packaged test submissions, their scores, and their reported values."
         : audit ? "Compare the answer key with each graded submission."
         : "Inspect each submission and compare its reported results with another participant or the AI average."
@@ -325,15 +492,27 @@
     } else {
       bar.innerHTML = `<button id="audit-action" class="en-button"></button>
         <a class="en-link-button" href="/trial_times.csv" download="trial_times.csv">Download trial times</a>
-        <button id="reset-action" class="en-button">Archive trial</button>`;
+        <button id="result-action" class="en-button"></button>`;
+      const base = historyId === null ? "/api" : `/api/history/${historyId}`;
       const auditButton = document.querySelector("#audit-action");
       auditButton.textContent = audit ? "Close audit" : "Open audit";
       auditButton.onclick = () => perform(async () => {
-        if (audit) renderResults(liveResults, "normal");
-        else renderResults(await api("/api/audit", {}), "audit");
+        if (audit) renderResults(await api(base + "/results"), "normal", historyId);
+        else renderResults(await api(base + "/audit", {}), "audit", historyId);
         announce();
       });
-      document.querySelector("#reset-action").onclick = archiveTrial;
+      const action = document.querySelector("#result-action");
+      if (historyId === null) {
+        action.id = "reset-action";
+        action.textContent = "Archive trial";
+        action.onclick = archiveTrial;
+      } else {
+        const csv = bar.querySelector("a[download]");
+        csv.href = base + "/times.csv";
+        csv.download = `trial-${historyId}-times.csv`;
+        action.textContent = state.profile ? "Back to my profile" : "Back to past trials";
+        action.onclick = () => perform(loadHistory);
+      }
     }
     if (typeof window.showResults !== "function") throw new Error("The comparison dashboard could not load. Reload this page.");
     disposeDashboard = window.showResults(document.querySelector("#result-content"), bundle);
@@ -341,9 +520,11 @@
 
   function archiveTrial() {
     return perform(async () => {
-      if (!confirm("Archive this trial and return to setup? Saved submissions will stay in the local trial database. Any unsaved edits will be discarded.")) return;
+      const prompt = state.phase === "graded"
+        ? "Archive this trial and return to setup? You can reopen its results later."
+        : "Archive this unfinished trial and return to setup? Only completed trials appear in your history. Unsaved edits will be discarded.";
+      if (!confirm(prompt)) return;
       await api("/api/reset", {});
-      liveResults = null;
       selectedId = null;
       await loadLive();
       announce("The trial was archived.");
@@ -367,8 +548,7 @@
     else if (state.phase === "grading") renderGrading();
     else if (state.phase === "locked") renderLocked();
     else if (state.phase === "graded") {
-      liveResults = await api("/api/results");
-      renderResults(liveResults, "normal");
+      renderResults(await api("/api/results"), "normal");
     } else throw new Error("The app returned an unknown trial state. Reload to reconnect.");
   }
 
@@ -379,6 +559,9 @@
 
   document.querySelector("#home-link").onclick = goLive;
   liveNav.onclick = goLive;
+  historyNav.onclick = () => {
+    if (!busy && !historyNav.hidden && confirmDiscard()) perform(loadHistory);
+  };
   exitNav.onclick = () => perform(async () => {
     if (state.phase === "grading" || !confirmDiscard() || !confirm("Exit Elementary Nevron? The saved trial will be available when you reopen it.")) return;
     await api("/api/exit", {});
@@ -387,11 +570,11 @@
     announce();
     closeDashboard();
     workspace.replaceChildren(heading("Session closed", "You can close this browser tab. Reopen Elementary Nevron to return to the saved trial."));
-    liveNav.disabled = demoNav.disabled = exitNav.disabled = true;
+    liveNav.disabled = historyNav.disabled = demoNav.disabled = exitNav.disabled = true;
     document.querySelector("#home-link").onclick = event => event.preventDefault();
   });
   demoNav.onclick = () => perform(async () => {
-    if (["open", "grading", "locked"].includes(state.phase) || !confirmDiscard()) return;
+    if (isBlind(state.phase) || !confirmDiscard()) return;
     try {
       const demo = await api("/api/demo");
       if (!Array.isArray(demo.participants)) throw new Error("No packaged test results are available.");
@@ -406,5 +589,9 @@
   window.addEventListener("beforeunload", (event) => {
     if (dirty) { event.preventDefault(); event.returnValue = ""; }
   });
-  perform(loadLive);
+  perform(async () => {
+    const fresh = await api("/api/state");
+    if (fresh.profile && !isBlind(fresh.phase)) await loadHistory(fresh);
+    else await renderLive(fresh);
+  });
 })();

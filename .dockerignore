@@ -1,0 +1,10 @@
+.git
+.local
+.venv
+__pycache__
+**/__pycache__
+*.sqlite3*
+my-results
+demo
+ppt
+runtime/win64

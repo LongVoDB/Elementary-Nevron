@@ -1,0 +1,188 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Elementary Nevron website on AWS with verified email registration and private trial histories
+Parameters:
+  ImageUri:
+    Type: String
+    Description: A private ECR image URI pinned by digest
+  SiteOrigin:
+    Type: String
+    Default: 'https://setup.invalid'
+    AllowedPattern: 'https://(setup\.invalid|[a-z0-9]+\.lambda-url\.[a-z0-9-]+\.on\.aws)'
+    Description: HTTPS origin returned by Lambda after creating the function URL
+Conditions:
+  HasLiveAddress: !Not [!Equals [!Ref SiteOrigin, 'https://setup.invalid']]
+Resources:
+  ProfileBucket:
+    Type: AWS::S3::Bucket
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      OwnershipControls:
+        Rules:
+          - ObjectOwnership: BucketOwnerEnforced
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
+  BucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref ProfileBucket
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Deny
+            Principal: '*'
+            Action: s3:*
+            Resource: [!GetAtt ProfileBucket.Arn, !Sub '${ProfileBucket.Arn}/*']
+            Condition:
+              Bool:
+                aws:SecureTransport: 'false'
+  UserPool:
+    Type: AWS::Cognito::UserPool
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      UserPoolTier: ESSENTIALS
+      UsernameAttributes: [email]
+      UsernameConfiguration:
+        CaseSensitive: false
+      AutoVerifiedAttributes: [email]
+      AdminCreateUserConfig:
+        AllowAdminCreateUserOnly: false
+      MfaConfiguration: 'OFF'
+      Policies:
+        PasswordPolicy:
+          MinimumLength: 15
+          RequireUppercase: false
+          RequireLowercase: false
+          RequireNumbers: false
+          RequireSymbols: false
+      VerificationMessageTemplate:
+        DefaultEmailOption: CONFIRM_WITH_CODE
+      EmailConfiguration:
+        EmailSendingAccount: COGNITO_DEFAULT
+      UserAttributeUpdateSettings:
+        AttributesRequireVerificationBeforeUpdate: [email]
+      AccountRecoverySetting:
+        RecoveryMechanisms:
+          - Name: verified_email
+            Priority: 1
+  LoginDomain:
+    Type: AWS::Cognito::UserPoolDomain
+    Properties:
+      UserPoolId: !Ref UserPool
+      Domain: !Sub '${AWS::StackName}-${AWS::AccountId}-${AWS::Region}'
+      ManagedLoginVersion: 2
+  WebClient:
+    Type: AWS::Cognito::UserPoolClient
+    Properties:
+      ClientName: Elementary Nevron
+      UserPoolId: !Ref UserPool
+      GenerateSecret: false
+      AllowedOAuthFlowsUserPoolClient: true
+      AllowedOAuthFlows: [code]
+      AllowedOAuthScopes: [openid, email]
+      SupportedIdentityProviders: [COGNITO]
+      CallbackURLs: [!Sub '${SiteOrigin}/auth/callback']
+      LogoutURLs: [!Sub '${SiteOrigin}/']
+      ReadAttributes: [email, email_verified]
+      WriteAttributes: [email]
+      PreventUserExistenceErrors: ENABLED
+      IdTokenValidity: 1
+      AccessTokenValidity: 1
+      TokenValidityUnits:
+        IdToken: hours
+        AccessToken: hours
+  LoginBranding:
+    Type: AWS::Cognito::ManagedLoginBranding
+    DependsOn: LoginDomain
+    Properties:
+      UserPoolId: !Ref UserPool
+      ClientId: !Ref WebClient
+      UseCognitoProvidedValues: true
+  RuntimeLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub '/aws/lambda/${AWS::StackName}'
+      RetentionInDays: 7
+  RuntimeRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: lambda.amazonaws.com
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: PrivateProfilesAndLogs
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: [s3:GetObject, s3:PutObject]
+                Resource: !Sub '${ProfileBucket.Arn}/profiles/*'
+              - Effect: Allow
+                Action: s3:ListBucket
+                Resource: !GetAtt ProfileBucket.Arn
+              - Effect: Allow
+                Action: [logs:CreateLogStream, logs:PutLogEvents]
+                Resource: !GetAtt RuntimeLogs.Arn
+  WebApp:
+    Type: AWS::Lambda::Function
+    Properties:
+      FunctionName: !Ref AWS::StackName
+      Role: !GetAtt RuntimeRole.Arn
+      Architectures: [x86_64]
+      PackageType: Image
+      Code:
+        ImageUri: !Ref ImageUri
+      Timeout: 600
+      MemorySize: 2048
+      EphemeralStorage:
+        Size: 1024
+      Environment:
+        Variables:
+          NEVRON_PROFILE_BUCKET: !Ref ProfileBucket
+          NEVRON_COGNITO_DOMAIN: !Sub 'https://${LoginDomain}.auth.${AWS::Region}.amazoncognito.com'
+          NEVRON_COGNITO_CLIENT_ID: !Ref WebClient
+          NEVRON_COGNITO_ISSUER: !Sub 'https://cognito-idp.${AWS::Region}.${AWS::URLSuffix}/${UserPool}'
+          NEVRON_PUBLIC_URL: !Ref SiteOrigin
+  Website:
+    Type: AWS::Lambda::Url
+    Properties:
+      AuthType: NONE
+      InvokeMode: RESPONSE_STREAM
+      TargetFunctionArn: !GetAtt WebApp.Arn
+  OpenLoginUrl:
+    Type: AWS::Lambda::Permission
+    Condition: HasLiveAddress
+    DependsOn: [Website, LoginBranding]
+    Properties:
+      FunctionName: !Ref WebApp
+      Principal: '*'
+      Action: lambda:InvokeFunctionUrl
+      FunctionUrlAuthType: NONE
+  InvokeThroughUrl:
+    Type: AWS::Lambda::Permission
+    Condition: HasLiveAddress
+    DependsOn: [Website, LoginBranding]
+    Properties:
+      FunctionName: !Ref WebApp
+      Principal: '*'
+      Action: lambda:InvokeFunction
+      InvokedViaFunctionUrl: true
+Outputs:
+  WebsiteUrl:
+    Value: !GetAtt Website.FunctionUrl
+  UserPoolId:
+    Value: !Ref UserPool
+  ProfileBucketName:
+    Value: !Ref ProfileBucket

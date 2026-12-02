@@ -20,8 +20,13 @@
       </a>
       <nav aria-label="Workspace">
         <button id="trial-nav" class="en-nav" type="button" aria-current="page">Current trial</button>
-        <button id="demo-nav" class="en-nav" type="button">Test-run results</button>
-        <button id="exit-nav" class="en-nav" type="button">Exit</button>
+        <button id="demo-nav" class="en-nav" type="button" hidden>Test-run results</button>
+        <button id="history-nav" class="en-nav" type="button" hidden>
+          <span class="en-initial" id="account-initial" aria-hidden="true" hidden></span>
+          <span class="en-profile-label"><span id="history-label">Past trials</span><span id="account-email" class="en-account" hidden></span></span>
+        </button>
+        <button id="exit-nav" class="en-nav" type="button" hidden>Exit</button>
+        <a id="logout-nav" class="en-nav" href="/auth/logout" hidden>Sign out</a>
       </nav>
     </div>
   </header>

@@ -1,67 +1,54 @@
 Elementary Nevron
-START here, additional information is located in the ppt folder
-How to run the project
 
-Extract the entire ZIP to a folder you can write to, such as Documents.
-Open the folder that contains app.py and this file. Keep the data, runtime,
-and vendor folders alongside app.py. The full SSH log and chart library
-are included.
+USE THE WEBSITE
 
-WINDOWS
+Open the link in AWS Website.txt, or visit
+https://j2sjw2ajtyqd324jdfukj2fw6y0mkddt.lambda-url.us-east-2.on.aws/
 
-1. Use 64-bit Python 3.10 or newer. If you need Python, install it from
+Choose Create an account, verify your email, then sign in. You can view the recorded example under Test-run results or start your own experiment from My profile. Your completed runs stay with your website account. If you forget your password, choose Forgot your password? and use the code sent to your verified email.
+
+RUN ON YOUR OWN COMPUTER
+
+Download or clone the entire repository. If you downloaded a ZIP, extract it into a folder you can write to. Open the folder containing app.py and this file. Keep the project folders together so the launcher can find the frontend, dataset, runner, and chart library.
+
+Windows
+
+1. Install 64-bit Python 3.10 or newer if needed.
    https://www.python.org/downloads/windows/
 
-2. On an Intel or AMD x64 PC, double-click Launch Elementary Nevron.cmd.
-   The program opens in your default browser. Keep the command window open.
-   You can also open a terminal in the project folder and run this command.
+2. On an Intel or AMD x64 PC, double-click Launch Elementary Nevron.cmd. Alternatively, open PowerShell in the project folder and run:
 
        py -3 app.py
 
-   On a Windows ARM PC with native ARM64 Python, use these commands in
-   PowerShell instead. The install step needs internet access once.
+3. On Windows ARM with native ARM64 Python, create a virtual environment and install Wasmtime once:
 
        py -3 -m venv .venv
        .\.venv\Scripts\python.exe -m pip install wasmtime==51.0.0
        .\.venv\Scripts\python.exe app.py
 
-   On later launches, use the last command in the same project folder.
+   Use the last command for later launches.
 
-MAC (APPLE SILICON OR INTEL)
+macOS (Apple Silicon or Intel)
 
-1. Open Terminal. Type cd followed by a space, drag the folder containing
-   app.py from Finder into Terminal, then press Return.
+1. Open Terminal. Type cd and a space, drag the project folder from Finder into Terminal, and press Return.
 
-2. Run python3 --version. Use Python 3.10 or newer. A macOS installer
-   is available at https://www.python.org/downloads/macos/
+2. Run python3 --version. If needed, install Python 3.10 or newer.
+   https://www.python.org/downloads/macos/
 
-3. For the first run, enter the following commands one at a time. The
-   install step downloads Wasmtime, which the project uses to run
-   submitted Python scripts. Once installed, grading works offline.
+3. Create the environment and install Wasmtime. This installation needs internet access once.
 
        python3 -m venv .venv
        .venv/bin/python -m pip install wasmtime==51.0.0
        .venv/bin/python app.py
 
-   On later launches, return to the project folder and run the last
-   command. Keep Terminal open while you use the app.
+   Use the last command for later launches.
 
-TRY THE PROJECT
+The local app opens in a browser. If the tab does not open, use the full local address printed in the terminal, including its port. Keep the terminal open while working. Choose Exit when finished. Reopening the app from the same folder restores its local trial. Past trials lists completed runs on that computer.
 
-The browser should show "Set up a trial" on a fresh copy. If a tab does
-not open, copy the full http://127.0.0.1 address from the command window
-or Terminal into your browser. The port number can change each time.
+EXPLORE THE PROJECT
 
-Select "Test-run results" to explore the recorded submissions. To run
-the grader yourself using those same files, choose "Regrade these
-submissions". When grading finishes, choose "Open audit" to compare a
-submission with the answer key. The README explains the four scores.
+Choose Test-run results before starting a new trial to explore the bundled example. When there is no active trial, Regrade these submissions runs the sample scripts through the grader again. Open audit shows the reference counts and line-number evidence after grading.
 
-To collect new submissions, choose "Current trial". If you have already
-graded the recorded example, select "Archive trial" to return to setup.
-Choose the participants and select "Continue". Save a methodology and a
-Python file in each participant's slot. When all slots show "Saved",
-select "Lock and grade".
+For a fresh experiment, choose the number of AI runs and whether a human participates. Select Continue, then save a methodology and Python script for each slot. Choose Lock and grade when everyone has submitted. After grading, Archive trial returns you to setup and keeps the completed results available.
 
-When finished, choose "Exit" in the app and confirm. Reopen the project
-from the same extracted folder to resume your saved trial.
+README.md explains the dataset, grading and charts. The ppt folder contains the grader presentation. AWS.md covers hosting, and runtime/README.txt explains the isolated submission environment.
