@@ -1,0 +1,7 @@
+The script reads the input as UTF-8, replacing undecodable bytes, and processes it one physical line at a time. It does not require a final newline. It recognizes the standard syslog prefix (month, day, time, host, and program tag) and uses the date and hour from every line with a matching prefix to build the observed-hour mapping. It neither infers a year nor applies a timezone.
+
+A failure is counted only when the parsed message begins with the exact, case-sensitive text `Failed password for `. The source address is taken from the text after ` from ` and before ` port `; each matching physical line contributes one count and its original 1-based line number. The output includes every source address observed in matching failures. Leaders include every address tied for the largest positive count, with all its failure line numbers.
+
+The script prints a single JSON object. Empty input produces zero total failures and empty mappings and leaders. I cannot execute the script against the full dataset here, so numerical results are produced only by running it on the supplied input file.
+
+SOLVING_TIME_SECONDS=unknown

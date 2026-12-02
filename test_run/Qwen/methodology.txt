@@ -1,0 +1,8 @@
+SOLVING_TIME_SECONDS=unknown
+Methodology:
+- The script processes the input log file line by line to ensure memory efficiency, accommodating potentially large datasets.
+- A regular expression identifies valid syslog records to extract the month, day, and hour, tracking all observed hours in "MM-DD HH:00" format.
+- A second regular expression verifies if the SSH message after the syslog prefix begins exactly with the case-sensitive string 'Failed password for ' and extracts the source address located between ' from ' and ' port '.
+- Aggregations are maintained for total failures, failures per hour (including hours with log records but zero failures), and failures per IP.
+- Leaders are determined by identifying the maximum positive failure count among all IPs and collecting all IPs that tie for this maximum, along with their sorted 1-based physical line numbers.
+- Note: Execution on the full log was not possible due to environment network restrictions preventing the download of the dataset, but the solution is designed to process the full dataset efficiently offline.

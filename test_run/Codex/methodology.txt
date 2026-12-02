@@ -1,0 +1,12 @@
+Method: Single-pass aggregation with an evidence list for each source
+
+I used the organizer's local SSH.log. Its SHA-256 matched the value in the participant brief. The submitted program requires Python 3 and only the standard library (collections, json, re and sys).
+
+I numbered physical lines from 1 while reading through EOF. A timestamp regex provided the month, day and hour. I updated that hour's counter on every record, adding either zero or one according to the exact, case-sensitive prefix of the message following the syslog delimiter. For each failure I took the source string between the final " from " before the port field and " port ", and appended the original line number to that source's list. The source counts are the list lengths. I returned all sources tied at the maximum with their complete lists.
+
+I executed the final solution.py on the full supplied file as a separate process from the input directory and parsed its stdout as JSON. An independent check read the original bytes, split the syslog header into fields and used a regex for the source and port. I compared the complete hour and address mappings, both sums, the total, all leader counts and their exact line IDs, and the JSON field sets. All checks passed. I also ran fixtures for an empty file, an observed hour with zero failures, case and position near-misses, repeated identical records, a tie involving IPv4 and IPv6 addresses, and a final line without a newline. The outputs matched the hand-written expectations.
+
+I observed the start and hand-in times with the system UTC clock. Elapsed time is rounded to the nearest tenth of a second.
+Start UTC 2026-12-01T08:36:51.6122118+00:00
+Hand-in UTC 2026-12-01T08:38:44.8436722+00:00
+SOLVING_TIME_SECONDS=113.2

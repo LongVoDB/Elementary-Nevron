@@ -1,0 +1,4 @@
+trial_id,participant_id,kind,solving_time_seconds,time_source
+1,ai-1,ai,,unreported
+1,ai-2,ai,,unreported
+1,ai-3,ai,113.2,AI self-report

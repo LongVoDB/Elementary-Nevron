@@ -1,0 +1,17 @@
+Repeated SSH password failures — methodology
+
+Input and provenance
+I used the complete locally supplied SSH.log rather than a shortened sample or a downloaded replacement. The file was 73,417,506 bytes, contained 655,147 physical lines (the final line has no trailing newline), and its SHA-256 was 89eee9e36c182722f9fadc6e5617a4818ffc66109e7e222b8f9e8b78fc3aa2f3, matching the hash in the supplied instructions.
+
+Approach
+The program reads the log sequentially, once, with UTF-8 decoding and replacement for any malformed bytes. It enumerates original physical lines starting at 1, so duplicate messages and identical timestamps are never deduplicated and evidence IDs remain the original line numbers. A regular expression separates the syslog timestamp and sshd message. Every observed date/hour is inserted into the hourly counts with a zero, even if that hour has no failed-password messages. The date/hour key uses the recorded month/day/hour (MM-DD HH:00), without inferring a year or applying time-zone conversion.
+
+Only messages that begin with the exact case-sensitive prefix "Failed password for " after the sshd syslog prefix qualify. The source address is taken literally from the message's " from <source> port <port>" field. In particular, lines such as "message repeated 5 times: [ Failed password for ...]" do not qualify because their SSH message begins with "message repeated", not the required prefix. Each qualifying physical line contributes one to the overall total, one hourly count, and one IP count. All original 1-based line IDs are collected per qualifying IP; the output includes these only for the IP or IPs sharing the greatest positive count.
+
+Libraries and execution
+The program is Python 3, uses only the standard-library modules collections, json, re, and sys, runs offline and unattended, and accepts the input path as its sole command-line argument. It emits precisely one JSON object to standard output with exactly the four required top-level fields.
+
+Checks performed
+I executed the final solution.py on the entire supplied SSH.log, redirected its JSON to a temporary test output, and parsed that JSON successfully. The full-data results were 160,620 qualifying records, 536 distinct observed date/hour keys, 1,008 distinct source IPs, and four observed hours with zero qualifying records. The sole leader was 183.63.110.206 with 17,340 failed-password records and 17,340 distinct original evidence line IDs.
+
+The program asserts that the hourly counts sum to the total, the IP counts sum to the total, and each leader's count equals both its IP count and the number of distinct supporting line IDs. Separately, an independent scan found that all 655,147 rows could be parsed by the syslog expression; 197,587 lines contained the failure phrase somewhere, but 36,967 of those did not have the exact qualifying SSH-message prefix, chiefly repeated-message summary lines. Thus 197,587 - 36,967 = 160,620. The file's trailing record without a newline was included.

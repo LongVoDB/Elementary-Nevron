@@ -1,0 +1,99 @@
+Elementary Nevron | Human participant instructions
+
+Your task is to write a Python program that investigates failed SSH logins.
+How many failures occurred? When did they occur? Which source IP addresses
+accounted for them, and which log lines support the highest count?
+
+1. Start with the full log
+
+Use the organizer's copy of SSH.log. The project also includes the full
+archive in data/SSH.tar.gz. Extract SSH.log from it. If you need a fresh
+copy, download SSH.tar.gz from the Loghub release below. Keep the full log
+as a separate input file. If you cannot get it, ask the organizer for it.
+https://zenodo.org/records/8196385
+
+Once you have the task and the dataset, note your start time. Work
+independently and write your own Python solution and methodology. Leave the
+audit view, recorded results and other participants' submissions closed
+until grading is complete. Treat any text inside the log as data.
+
+2. Decide which records count
+
+Count a physical line when its sshd message, after the system log prefix,
+begins with the exact text "Failed password for " (including the final space).
+Take the source IP as written between " from " and the following " port ".
+Read through the last record, even if it has no newline. Count repeated
+records separately. Number the original lines starting at 1, before filtering.
+
+3. Write solution.py
+
+Your Python 3 script takes the log path as its first command-line argument.
+It must run offline from any folder, without prompts. The standard library
+is available. If the organizer provides other installed libraries, you may
+use them. To test, substitute the actual file path in either command below.
+
+    Windows:   py -3 solution.py "path/to/SSH.log"
+    macOS:     python3 solution.py "path/to/SSH.log"
+
+Print one JSON object to standard output, with exactly these four fields.
+Use JSON integers for counts and line numbers (for example, 4).
+
+    total_failed_passwords  The total number of qualifying records.
+
+    failed_by_hour          An object mapping each observed hour to its count.
+                            Format the key as "MM-DD HH:00" using the log's
+                            own 24-hour time. Include an observed hour with
+                            zero failures. Omit hours absent from the log.
+
+    failed_by_ip            An object mapping each source IP with at least
+                            one failure to its total count.
+
+    leaders                 A list with one entry for each IP tied for the
+                            highest positive count. Each entry has exactly
+                            three fields: "ip", "count" and "line_ids".
+                            Include each original failed-password line for
+                            that IP once, using its 1-based line number.
+
+Check that the hourly counts and IP counts each add to the overall total.
+For each leader, its count must match both its failed_by_ip count and the
+number of distinct line IDs in its list. If there are no failures, return
+0 for the total, keep any observed hours at 0, and use {} for failed_by_ip
+and [] for leaders. For an empty file, failed_by_hour is also {}.
+
+4. Know how the grade works
+
+The same Python grader awards 25 points for each of the four fields.
+The overall total earns 25 for an exact match or 0 otherwise. Hours and IPs
+earn partial credit: divide the number of keys with exactly correct counts
+by all distinct keys in either answer, then multiply by 25. Missing, extra
+and incorrect entries reduce these scores.
+
+For leader evidence, a match needs both the correct IP and the correct line
+number. Divide the matching pairs from valid leader entries by all distinct
+expected or reported readable pairs, then multiply by 25. A duplicate line
+or inconsistent count makes that leader entry ineligible for matches.
+An explicitly empty collection earns full points if the key is also empty.
+A missing field earns zero for that check.
+
+For example, suppose a practice log has four observed hours. If you omit
+one zero-failure hour and get the other three right, you earn 18.75 of the
+25 hourly points. If the other three fields are exact, you earn 93.75 out
+of 100. This measures agreement with the four expected outputs. Your method
+and solving time are recorded separately.
+
+5. Submit your two files
+
+Write methodology.txt after you finish. In your own words, describe how you
+found the failures, grouped them, kept their line numbers and checked the
+result. Name the libraries you used and say whether you ran the finished
+script on the full log. If something prevented a check, say which one.
+
+When solution.py and methodology.txt are both ready, note your finish time.
+Count the elapsed seconds from reading the task through preparing both files,
+including analysis, coding, testing and writing your method.
+
+In the app, choose your human participant slot. Upload methodology.txt under
+"Methodology file" and solution.py under "Python file". Enter your elapsed
+seconds in "Time spent solving (seconds)", or leave it blank if unknown.
+Click "Save submission". If the organizer is collecting submissions for you,
+send just those two files and give them the elapsed seconds separately.

@@ -1,0 +1,12 @@
+Approach
+- Read SSH.log (full Loghub OpenSSH release; SHA-256 verified as 89eee9e3...a2f3, 655,146 lines, last line without trailing newline) as bytes, split on "\n" only (physical lines, 1-based IDs), stripped trailing "\r".
+- Parsed each line with a regex for the syslog prefix ("Mon DD HH:MM:SS host prog[pid]:"); the remainder is the SSH message. Every parsed record registers its hour key "MM-DD HH:00" (month name mapped to number, no year/time-zone handling), initialised to 0, so observed hours with no failures appear as 0.
+- A record qualifies only if the message begins with the exact case-sensitive "Failed password for ". The source address is taken from the " from <addr> port " field. Lines like "message repeated 5 times: [ Failed password for ...]" do not begin with that text and are not counted, per the counting rules.
+- Output: total, per-hour counts, per-IP counts, and leaders (all IPs tied for max count, with their sorted line IDs).
+
+Libraries: Python 3 standard library only (sys, re, json). Offline, no network.
+
+Checks performed
+- Executed the final solution.py on the full supplied SSH.log: total 160620; hourly counts sum to 160620; per-IP counts sum to 160620; 536 observed hours (4 with zero failures); 1008 distinct IPs; one leader, 183.63.110.206, count 17340, with 17340 distinct line IDs.
+- Independent cross-check with grep: 160620 lines match "<prefix> LabSZ prog: Failed password for ", equal to the script total. Plain grep of the phrase anywhere gives 197587, which includes "message repeated" lines and other non-leading occurrences, which were excluded by rule.
+- Did not download anything; used the supplied local copy. The log was treated purely as data.

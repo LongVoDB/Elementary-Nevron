@@ -1,0 +1,21 @@
+Dataset
+Loghub OpenSSH server log, distributed by the Loghub / LOGPAI project. The authors collected the original server log over more than 28 days.
+
+Jieming Zhu, Shilin He, Pinjia He, Jinyang Liu and Michael R. Lyu. "Loghub: A Large Collection of System Log Datasets for AI-driven Log Analytics." IEEE International Symposium on Software Reliability Engineering (ISSRE), 2023.
+
+Dataset description and citation
+https://github.com/logpai/loghub/tree/master/OpenSSH
+
+Public release
+https://zenodo.org/records/8196385
+
+The publisher's redistribution notice is included in Loghub License.txt.
+
+Full archive used here
+https://zenodo.org/api/records/8196385/files/SSH.tar.gz/content
+
+The supplied SSH.tar.gz is the unmodified public archive. It holds one file named SSH.log with 73,417,506 bytes. All participants receive that same input separately from their solution files.
+
+Archive MD5       a44e40b4348697dabf2bba56885e0a38
+Archive SHA-256   296610a35773f58b7c295e5407fc5ccdf48beb3c544fc14a6309addf904a2712
+SSH.log SHA-256   89eee9e36c182722f9fadc6e5617a4818ffc66109e7e222b8f9e8b78fc3aa2f3

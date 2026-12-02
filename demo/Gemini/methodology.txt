@@ -1,0 +1,22 @@
+Methodology for Repeated SSH Password Failures Investigation
+
+1. Approach Used
+The script (solution.py) streams the input log file line by line using UTF-8 decoding with replacement error handling (errors="replace") and 1-based physical line numbering via enumerate(fh, start=1). Stripping only trailing CR/LF characters ensures the final line is processed even when it lacks a trailing newline, while preserving exact physical line numbers as evidence IDs.
+
+For each non-empty line, a regular expression matches the standard syslog prefix ("Mon DD HH:MM:SS host proc[pid]: message") to extract the month abbreviation, day, 24-hour clock hour, and post-prefix SSH message. Every line with a valid syslog timestamp registers its "MM-DD HH:00" key in failed_by_hour (initialized to 0) so that observed hours with zero qualifying failures are explicitly preserved while unobserved hours are omitted.
+
+When the post-prefix message begins with the exact case-sensitive string "Failed password for ", the script locates the last occurrence of " from &lt;address&gt; port &lt;digits&gt;" in the message to extract the source address, increments total_failed_passwords, increments failed_by_hour[hour_key] and failed_by_ip[ip], and appends the 1-based physical line number to that IP's evidence list. After scanning the file, any IP tied for the maximum positive count in failed_by_ip is included in leaders with its ip, count, and sorted unique 1-based line_ids.
+
+2. Libraries Required
+Python 3 standard library only: json, re, sys, and collections.defaultdict. No third-party packages are required, and the script runs unattended, offline, and from any working directory (verified on Python 3.11.2).
+
+3. Checks Performed and Execution on Full Input
+- Full Input Execution: solution.py was NOT executed on the full Loghub SSH.log dataset. The attached SSH.log exceeded the 45 MiB VM file-sync limit and was not available inside the VM sandbox, and outbound internet access is disabled in the sandbox environment so the Zenodo archive could not be downloaded.
+- What Was Verified: Executed solution.py from an external directory (/tmp) on Python 3.11.2 against synthetic test logs matching the Loghub OpenSSH format, verifying:
+  * Single-digit space-padded day formatting (e.g., "Dec  1" -> "12-01")
+  * Explicit 0 counts for observed hours with no qualifying failures
+  * Case-sensitive matching of "Failed password for "
+  * Counting duplicate timestamps/lines once per physical line
+  * Final line handling without a trailing newline
+  * Tied leader detection with exact 1-based line_ids
+  * Edge cases: log with records but zero failures, and an empty input file.

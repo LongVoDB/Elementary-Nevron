@@ -1,0 +1,67 @@
+Elementary Nevron
+START here, additional information is located in the ppt folder
+How to run the project
+
+Extract the entire ZIP to a folder you can write to, such as Documents.
+Open the folder that contains app.py and this file. Keep the data, runtime,
+and vendor folders alongside app.py. The full SSH log and chart library
+are included.
+
+WINDOWS
+
+1. Use 64-bit Python 3.10 or newer. If you need Python, install it from
+   https://www.python.org/downloads/windows/
+
+2. On an Intel or AMD x64 PC, double-click Launch Elementary Nevron.cmd.
+   The program opens in your default browser. Keep the command window open.
+   You can also open a terminal in the project folder and run this command.
+
+       py -3 app.py
+
+   On a Windows ARM PC with native ARM64 Python, use these commands in
+   PowerShell instead. The install step needs internet access once.
+
+       py -3 -m venv .venv
+       .\.venv\Scripts\python.exe -m pip install wasmtime==51.0.0
+       .\.venv\Scripts\python.exe app.py
+
+   On later launches, use the last command in the same project folder.
+
+MAC (APPLE SILICON OR INTEL)
+
+1. Open Terminal. Type cd followed by a space, drag the folder containing
+   app.py from Finder into Terminal, then press Return.
+
+2. Run python3 --version. Use Python 3.10 or newer. A macOS installer
+   is available at https://www.python.org/downloads/macos/
+
+3. For the first run, enter the following commands one at a time. The
+   install step downloads Wasmtime, which the project uses to run
+   submitted Python scripts. Once installed, grading works offline.
+
+       python3 -m venv .venv
+       .venv/bin/python -m pip install wasmtime==51.0.0
+       .venv/bin/python app.py
+
+   On later launches, return to the project folder and run the last
+   command. Keep Terminal open while you use the app.
+
+TRY THE PROJECT
+
+The browser should show "Set up a trial" on a fresh copy. If a tab does
+not open, copy the full http://127.0.0.1 address from the command window
+or Terminal into your browser. The port number can change each time.
+
+Select "Test-run results" to explore the recorded submissions. To run
+the grader yourself using those same files, choose "Regrade these
+submissions". When grading finishes, choose "Open audit" to compare a
+submission with the answer key. The README explains the four scores.
+
+To collect new submissions, choose "Current trial". If you have already
+graded the recorded example, select "Archive trial" to return to setup.
+Choose the participants and select "Continue". Save a methodology and a
+Python file in each participant's slot. When all slots show "Saved",
+select "Lock and grade".
+
+When finished, choose "Exit" in the app and confirm. Reopen the project
+from the same extracted folder to resume your saved trial.

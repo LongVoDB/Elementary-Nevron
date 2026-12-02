@@ -1,0 +1,12 @@
+Offline chart libraries
+
+The three wheels here are the original PyPI distributions. Each includes its upstream license. The application checks each wheel against the SHA-256 digest in dependencies.py before loading it.
+
+Plotly 6.5.0
+https://pypi.org/project/plotly/6.5.0/
+
+Narwhals 2.12.0
+https://pypi.org/project/narwhals/2.12.0/
+
+packaging 25.0
+https://pypi.org/project/packaging/25.0/

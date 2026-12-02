@@ -1,0 +1,22 @@
+Elementary Nevron
+Results of the OpenSSH trial
+
+Three AI participants submitted Python programs for the same OpenSSH log.
+Each program ran offline against the full 73,417,506-byte file.
+
+Participant                          Rubric score     Time spent solving
+Duck.ai / GPT-6 Luna                     100%         Unreported
+Qwen / Qwen3.7-Plus                      100%         Unreported
+Codex / independent local session        100%         113.2 seconds, self-reported
+
+All three programs found the correct total, the count for every hour and
+source IP, and the original line numbers for the leading source. Their
+mean rubric score was 100%. Only one participant reported a solving time,
+so this trial cannot tell us which was fastest.
+
+Duck.ai and Qwen received the public dataset link in separate chats.
+Neither reported testing its program on the full file before submission.
+Codex received a local copy of the log and reported checking its program
+against the full file. Its methodology includes the start and finish times.
+
+This trial included one submission per participant and no human entry.
